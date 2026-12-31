@@ -1,13 +1,47 @@
 = Maven Module Identification
 
-Component for identifying maven module paths in a given directory.
+Component for identifying Maven module paths and npm projects in a given directory. Java, Boot 4.2.x, Java 25.
 
-Triggered by https://docs.camunda.org/manual/latest/user-guide/ext-client/[external-task-client] following-topics:
+Triggered by https://docs.camunda.org/manual/latest/user-guide/ext-client/[external-task-client] on the following topic:
 
-* *maven-module-identification*: finds maven modules/projects and persists in variable `maven_module_paths`. Finding based on "pom.xml"
-* *npm-project-identification*: finds maven modules/projects and persists in variable `npm_project_paths`. Finding based on "package.json"
+* *maven-module-identification*: finds Maven modules/projects (based on `pom.xml`) and stores their paths in the process variable `maven_module_paths`
+* *npm-project-identification*: finds npm projects (based on `package.json`) and stores them in `npm_project_paths`
 
 == Required
-* Spring-Config: Option `alexandria.sharedfolder`
-* Camunda: Business-Key -> used for subfolder name
-* Files in directory: `${alexandria.sharedfolder}\${business-key}`
+
+* Spring config option `alexandria.sharedfolder` (default `/alexandriadata`)
+* Files in directory: `${alexandria.sharedfolder}/${business-key}`
+* Camunda: the business key is the analysis id (used as subfolder name)
+
+== Configuration
+
+Config dir in the config-server: `alexandria-module-identification/application.yml`. The BPMN gateways use `maven_module_paths.size()` and `npm_project_paths.size()` to decide whether analysis follows.
+
+[cols="2,3"]
+|===
+|Key|Meaning
+|`camunda.bpm.client.subscriptions.<topic>.process-definition-key`|bound to `${alexandria.process-definition-key}` (default `alexandria-default`)
+|`alexandria.sharedfolder`|base folder
+|===
+
+== Database
+
+None; it only sets process variables.
+
+== Build, run, test
+
+Needs JDK 25 (the Maven wrapper is included; it is not committed as executable, so call it with `sh`).
+
+[source,bash]
+----
+sh ./mvnw -B -ntp verify        # build and run the tests
+docker build -t module-identification .   # container image (multi-stage build)
+SPRING_CLOUD_CONFIG_URI=http://localhost:8080 SPRING_PROFILES_ACTIVE=config-server \
+  java -jar target/module-identification-*.jar     # run against a config-server
+----
+
+In production the service runs from docker-compose, see the https://github.com/ProjectAlexandria/monorepo-workspace/tree/main/docs/run-guide.md[run guide]. Configuration comes from the
+config-server (`SPRING_CLOUD_CONFIG_URI`, profile `config-server`); without that profile the service starts
+without remote config.
+
+Tests: `DefiningObjectFinderTest` (unit test of the file finder); `example-structure/` holds a sample tree.
